@@ -1,11 +1,12 @@
 import React from 'react';
-import { ExternalLink, Shield, Heart } from 'lucide-react';
+import { ExternalLink, Shield, Heart, Users } from 'lucide-react';
 
 interface FooterProps {
   onNavigate: (tab: string) => void;
+  totalUsers?: number | null;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigate, totalUsers = null }) => {
   return (
     <footer className="w-full border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-950 text-zinc-500 dark:text-zinc-400 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -22,9 +23,20 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <p className="text-[11px] leading-relaxed text-zinc-500">
               Precision developer toolkit for mobile engineers and designers. Formatted for Apple App Store Connect and Google Play Console.
             </p>
-            <div className="flex items-center gap-1.5 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>100% Client-Side Engine</span>
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                <span>100% Client-Side Engine</span>
+              </div>
+              <div
+                id="footer-user-count"
+                className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-700 dark:text-zinc-300 tabular-nums"
+              >
+                <Users className="w-3 h-3 text-emerald-500" />
+                <span>
+                  {totalUsers !== null ? `${totalUsers.toLocaleString()} Website ${totalUsers === 1 ? 'User' : 'Users'}` : '— Website Users'}
+                </span>
+              </div>
             </div>
           </div>
 

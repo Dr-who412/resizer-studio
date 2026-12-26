@@ -1,0 +1,149 @@
+{
+  "entities": {
+    "SiteStats": {
+      "title": "SiteStats",
+      "description": "Global website statistics such as total unique visitor count.",
+      "type": "object",
+      "properties": {
+        "totalUsers": {
+          "type": "integer",
+          "description": "Total number of unique users who have visited the website."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last visitor count update."
+        }
+      },
+      "required": ["totalUsers", "updatedAt"]
+    },
+    "Visitor": {
+      "title": "Visitor",
+      "description": "Anonymous unique visitor marker used to prevent duplicate counting per browser.",
+      "type": "object",
+      "properties": {
+        "visitedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this visitor was first counted."
+        }
+      },
+      "required": ["visitedAt"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "Community feedback, feature request, bug report, or question.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "authorEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "authorPhoto": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["feedback", "feature_request", "bug_report", "question"]
+        },
+        "votes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isVerifiedUser": {
+          "type": "boolean"
+        }
+      },
+      "required": ["content", "category", "createdAt"]
+    },
+    "Suggestion": {
+      "title": "Suggestion",
+      "description": "Community feature suggestion and vote count.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "votes": {
+          "type": "integer"
+        }
+      },
+      "required": ["title"]
+    },
+    "UserPreset": {
+      "title": "UserPreset",
+      "description": "Saved custom resize preset belonging to an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "required": ["userId"]
+    },
+    "StoreRequirement": {
+      "title": "StoreRequirement",
+      "description": "Cached store requirement specification.",
+      "type": "object",
+      "properties": {
+        "platform": {
+          "type": "string",
+          "maxLength": 50
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/site_stats/{statId}": {
+      "schema": { "$ref": "#/entities/SiteStats" },
+      "description": "Stores aggregate site counters (specifically /site_stats/visitors)."
+    },
+    "/visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/Visitor" },
+      "description": "Anonymous visitor registration markers keyed by client-generated visitor ID."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/Comment" },
+      "description": "Community feedback and feature comments."
+    },
+    "/suggestions/{suggestionId}": {
+      "schema": { "$ref": "#/entities/Suggestion" },
+      "description": "Community feature suggestions."
+    },
+    "/user_presets/{presetId}": {
+      "schema": { "$ref": "#/entities/UserPreset" },
+      "description": "User personal saved resize presets."
+    },
+    "/store_requirements/{reqId}": {
+      "schema": { "$ref": "#/entities/StoreRequirement" },
+      "description": "Official store requirements synchronization cache."
+    }
+  }
+}

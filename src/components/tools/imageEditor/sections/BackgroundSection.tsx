@@ -36,9 +36,9 @@ export const BackgroundSection: React.FC<BackgroundSectionProps> = ({
         />
         <label htmlFor="remove-transparency-toggle" className="text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
           <span className="font-semibold block text-zinc-900 dark:text-zinc-100 mb-0.5">
-            Flatten transparency with solid background
+            Remove alpha channel &amp; flatten transparency
           </span>
-          Replaces alpha transparent pixels with a solid color. Required for iOS App Store icons.
+          Fills transparent pixels with a solid color and exports true 24-bit RGB PNG (no alpha channel). Fixes App Store Connect&apos;s &quot;Images can&apos;t contain alpha channels or transparencies.&quot; error.
         </label>
       </div>
 

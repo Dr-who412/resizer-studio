@@ -15,7 +15,8 @@ import {
   Minimize2,
   RefreshCcw,
   SlidersHorizontal,
-  FileType
+  FileType,
+  ShieldCheck
 } from 'lucide-react';
 import { 
   BatchImageItem, 
@@ -58,6 +59,12 @@ interface BatchResizeManagerProps {
   onChangeBatchFormat: (fmt: 'original' | 'image/png' | 'image/jpeg' | 'image/webp') => void;
   batchQuality: number;
   onChangeBatchQuality: (q: number) => void;
+
+  // Alpha channel & transparency removal (App Store / RGB PNG compliance)
+  removeAlpha: boolean;
+  onChangeRemoveAlpha: (enabled: boolean) => void;
+  bgColor: string;
+  onChangeBgColor: (color: string) => void;
 }
 
 export const BatchResizeManager: React.FC<BatchResizeManagerProps> = ({
@@ -85,6 +92,10 @@ export const BatchResizeManager: React.FC<BatchResizeManagerProps> = ({
   onChangeBatchFormat,
   batchQuality,
   onChangeBatchQuality,
+  removeAlpha,
+  onChangeRemoveAlpha,
+  bgColor,
+  onChangeBgColor,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showGlobalPresets, setShowGlobalPresets] = useState(false);
@@ -278,6 +289,72 @@ export const BatchResizeManager: React.FC<BatchResizeManagerProps> = ({
                 value={batchQuality}
                 onChange={(e) => onChangeBatchQuality(parseFloat(e.target.value))}
                 className="w-28 accent-emerald-500 cursor-pointer"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Global Alpha Channel & Transparency Removal Row */}
+        <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <label
+            htmlFor="batch-remove-alpha-toggle"
+            className="flex items-start sm:items-center gap-2.5 cursor-pointer select-none"
+          >
+            <input
+              id="batch-remove-alpha-toggle"
+              type="checkbox"
+              checked={removeAlpha}
+              onChange={(e) => onChangeRemoveAlpha(e.target.checked)}
+              className="w-4 h-4 mt-0.5 sm:mt-0 rounded accent-emerald-600 cursor-pointer shrink-0"
+            />
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                Remove Alpha &amp; Transparency
+              </span>
+              {removeAlpha && (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-mono text-[10px] font-semibold">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>No Alpha · 24-bit RGB</span>
+                </span>
+              )}
+              <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Flattens images onto a solid background and strips PNG alpha channels (required for App Store uploads).
+              </span>
+            </div>
+          </label>
+
+          {removeAlpha && (
+            <div className="flex items-center gap-2 shrink-0 pl-6 sm:pl-0">
+              <span className="text-[11px] font-mono text-zinc-400">Fill:</span>
+              <div className="relative w-6 h-6 rounded-md border border-zinc-300 dark:border-zinc-700 overflow-hidden shadow-xs cursor-pointer shrink-0">
+                <input
+                  id="batch-bg-color-picker"
+                  type="color"
+                  value={bgColor}
+                  onChange={(e) => onChangeBgColor(e.target.value)}
+                  title="Choose solid background color"
+                  className="absolute -inset-2 w-10 h-10 cursor-pointer p-0 border-0 bg-transparent"
+                />
+              </div>
+              {(['#ffffff', '#000000'] as const).map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => onChangeBgColor(hex)}
+                  title={hex === '#ffffff' ? 'White background' : 'Black background'}
+                  className={`w-5 h-5 rounded-md border transition-transform hover:scale-110 ${
+                    hex === '#ffffff' ? 'border-zinc-300 dark:border-zinc-600' : 'border-zinc-700'
+                  } ${bgColor.toLowerCase() === hex ? 'ring-2 ring-emerald-500 ring-offset-1 dark:ring-offset-zinc-900' : ''}`}
+                  style={{ backgroundColor: hex }}
+                />
+              ))}
+              <input
+                type="text"
+                value={bgColor}
+                onChange={(e) => onChangeBgColor(e.target.value)}
+                placeholder="#ffffff"
+                aria-label="Solid background hex color"
+                className="w-20 px-2 py-1 text-[11px] font-mono uppercase rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-emerald-500"
               />
             </div>
           )}
@@ -665,11 +742,18 @@ export const BatchResizeManager: React.FC<BatchResizeManagerProps> = ({
 
                   {/* Processed Output Status & Download */}
                   <div className="pt-2 flex items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800">
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      {item.processedResult 
-                        ? `${formatBytes(item.processedResult.fileSizeBytes)}`
-                        : 'Ready'}
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[10px] font-mono text-zinc-400">
+                        {item.processedResult
+                          ? `${formatBytes(item.processedResult.fileSizeBytes)}`
+                          : 'Ready'}
+                      </span>
+                      {item.processedResult?.colorType === 'RGB' && (
+                        <span className="text-[9px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1 py-0.2 rounded">
+                          RGB
+                        </span>
+                      )}
+                    </div>
 
                     <button
                       type="button"

@@ -1,34 +1,209 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // User comments and feedback
+
+    // Global safety net: default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && (
+        request.auth.token.email == 'mohamedwaleed412@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidSiteStats(data) {
+      return data.keys().hasAll(['totalUsers', 'updatedAt'])
+        && data.keys().hasOnly(['totalUsers', 'updatedAt'])
+        && data.totalUsers is int
+        && data.totalUsers >= 1
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitor(data) {
+      return data.keys().hasAll(['visitedAt'])
+        && data.keys().hasOnly(['visitedAt'])
+        && data.visitedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['authorName', 'authorUid', 'authorPhoto', 'content', 'category', 'votes', 'createdAt', 'isVerifiedUser'])
+        && data.keys().hasOnly(['authorName', 'authorEmail', 'authorUid', 'authorPhoto', 'content', 'category', 'votes', 'createdAt', 'isVerifiedUser'])
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 100
+        && (!('authorEmail' in data) || (data.authorEmail is string && data.authorEmail.size() <= 200))
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorPhoto is string
+        && data.authorPhoto.size() <= 500
+        && data.content is string
+        && data.content.size() >= 1
+        && data.content.size() <= 1000
+        && data.category in ['feedback', 'feature_request', 'bug_report', 'question']
+        && data.votes is int
+        && data.votes >= 0
+        && data.createdAt is timestamp
+        && data.isVerifiedUser is bool;
+    }
+
+    function isValidSuggestion(data) {
+      return data.keys().hasAll(['title', 'votes'])
+        && data.keys().hasOnly(['title', 'authorUid', 'votes', 'createdAt'])
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 200
+        && data.votes is int
+        && data.votes >= 0;
+    }
+
+    function isValidUserPreset(data) {
+      return data.keys().hasAll(['userId', 'name'])
+        && data.keys().hasOnly(['userId', 'name', 'width', 'height', 'updatedAt'])
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100;
+    }
+
+    // Connection check document
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // Aggregate website user/visitor count
+    match /site_stats/{statId} {
+      allow get: if statId == 'visitors';
+      allow list: if false;
+      allow create: if statId == 'visitors'
+        && isValidSiteStats(incoming())
+        && incoming().totalUsers == 1
+        && incoming().updatedAt == request.time;
+      allow update: if statId == 'visitors'
+        && isValidSiteStats(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['totalUsers', 'updatedAt'])
+        && existing().totalUsers is int
+        && incoming().totalUsers == existing().totalUsers + 1
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Unique anonymous visitor markers (prevents duplicate counting)
+    match /visitors/{visitorId} {
+      allow get: if isValidId(visitorId);
+      allow list: if false;
+      allow create: if isValidId(visitorId)
+        && isValidVisitor(incoming())
+        && incoming().visitedAt == request.time
+        && existsAfter(/databases/$(database)/documents/site_stats/visitors);
+      allow update, delete: if false;
+    }
+
+    // User comments and community feedback
     match /comments/{commentId} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(['content', 'category', 'createdAt'])
-                    && request.resource.data.content is string
-                    && request.resource.data.content.size() > 0
-                    && request.resource.data.content.size() <= 1000;
-      allow update, delete: if request.auth != null && (request.auth.uid == resource.data.authorUid || request.auth.token.email == "mohamedwaleed412@gmail.com");
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId)
+        && isValidComment(incoming())
+        && !('authorEmail' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().votes == 0
+        && (
+          (isSignedIn() && incoming().authorUid == request.auth.uid && incoming().isVerifiedUser == true) ||
+          (!isSignedIn() && incoming().authorUid == 'guest' && incoming().isVerifiedUser == false)
+        );
+      allow update: if isValidId(commentId)
+        && isValidComment(incoming())
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['votes'])
+            && existing().votes is int
+            && incoming().votes == existing().votes + 1
+          ) || (
+            isSignedIn()
+            && (existing().authorUid == request.auth.uid || isAdmin())
+            && incoming().authorUid == existing().authorUid
+            && incoming().createdAt == existing().createdAt
+            && incoming().isVerifiedUser == existing().isVerifiedUser
+            && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'category'])
+          )
+        );
+      allow delete: if isValidId(commentId)
+        && isSignedIn()
+        && (existing().authorUid == request.auth.uid || isAdmin());
     }
 
     // Community feature suggestions & votes
     match /suggestions/{suggestionId} {
-      allow read: if true;
-      allow create: if request.resource.data.title is string && request.resource.data.title.size() <= 200;
-      allow update: if true; // allow voting
-      allow delete: if request.auth != null && request.auth.uid == resource.data.authorUid;
+      allow get: if isValidId(suggestionId);
+      allow list: if true;
+      allow create: if isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && incoming().votes == 0
+        && (!('authorUid' in incoming()) || (isSignedIn() && incoming().authorUid == request.auth.uid))
+        && (!('createdAt' in incoming()) || incoming().createdAt == request.time);
+      allow update: if isValidId(suggestionId)
+        && isValidSuggestion(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['votes'])
+        && existing().votes is int
+        && incoming().votes == existing().votes + 1;
+      allow delete: if isValidId(suggestionId)
+        && isSignedIn()
+        && (existing().authorUid == request.auth.uid || isAdmin());
     }
 
-    // User personal saved presets
+    // User personal saved presets (strictly owner-scoped)
     match /user_presets/{presetId} {
-      allow read, write: if request.auth != null && request.auth.uid == request.resource.data.userId;
+      allow get: if isSignedIn() && isValidId(presetId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(presetId)
+        && isValidUserPreset(incoming())
+        && incoming().userId == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(presetId)
+        && isValidUserPreset(incoming())
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'width', 'height', 'updatedAt']);
+      allow delete: if isSignedIn()
+        && isValidId(presetId)
+        && existing().userId == request.auth.uid;
     }
 
     // Official store requirements synchronization cache
     match /store_requirements/{reqId} {
-      allow read: if true;
-      allow write: if request.auth != null;
+      allow get: if isValidId(reqId);
+      allow list: if false;
+      allow write: if isAdmin();
     }
   }
 }

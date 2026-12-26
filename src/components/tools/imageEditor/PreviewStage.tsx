@@ -247,6 +247,14 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                 {formatFileSize(processedResult.fileSizeBytes)}
               </span>
+              {processedResult.colorType === 'RGB' && (
+                <>
+                  <span>•</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+                    No Alpha (RGB)
+                  </span>
+                </>
+              )}
             </>
           )}
         </div>

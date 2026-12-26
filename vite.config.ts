@@ -3,12 +3,46 @@ import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, Plugin } from 'vite';
 import { handleGenerateImage, handleEditImage } from './src/server/geminiHandler';
+import { getVisitorStats, registerVisitor } from './src/server/visitorStatsHandler';
 
 function apiPlugin(): Plugin {
   return {
     name: 'api-server-middleware',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
+        if (req.url === '/api/visitors') {
+          if (req.method === 'GET') {
+            res.setHeader('Content-Type', 'application/json');
+            res.statusCode = 200;
+            res.end(JSON.stringify(getVisitorStats()));
+            return;
+          }
+          if (req.method === 'POST') {
+            let bodyStr = '';
+            req.on('data', (chunk) => {
+              bodyStr += chunk;
+            });
+            req.on('end', () => {
+              try {
+                const body = bodyStr ? JSON.parse(bodyStr) : {};
+                const result = registerVisitor(body?.visitorId);
+                res.setHeader('Content-Type', 'application/json');
+                res.statusCode = 200;
+                res.end(JSON.stringify(result));
+              } catch {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Invalid request body' }));
+              }
+            });
+            return;
+          }
+          res.statusCode = 405;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Method not allowed' }));
+          return;
+        }
+
         if (!req.url?.startsWith('/api/gemini/')) {
           return next();
         }

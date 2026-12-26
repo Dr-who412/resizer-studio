@@ -68,6 +68,7 @@ export const ImageEditorTool: React.FC = () => {
   const [fitMode, setFitMode] = useState<'fit' | 'cover' | 'stretch'>('fit');
   const [isExportingZip, setIsExportingZip] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [removeAlpha, setRemoveAlpha] = useState<boolean>(false);
 
   // 'Same size for all' settings
   const [sameSettings, setSameSettings] = useState<ResizeSettings>({
@@ -390,8 +391,8 @@ export const ImageEditorTool: React.FC = () => {
 
             // Options for active item (support rounded corners, background, crop)
             let appliedCorners: CornerRadii = { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 };
-            let appliedRemoveTrans = false;
-            let appliedBgColor = '#ffffff';
+            let appliedRemoveTrans = removeAlpha;
+            let appliedBgColor = backgroundSettings.color;
             let appliedCrop = undefined;
 
             if (isThisActive) {
@@ -406,7 +407,7 @@ export const ImageEditorTool: React.FC = () => {
                   : cornerSettings.perCorner;
               }
               if (activeFeatures.background) {
-                appliedRemoveTrans = backgroundSettings.removeTransparency;
+                appliedRemoveTrans = removeAlpha || backgroundSettings.removeTransparency;
                 appliedBgColor = backgroundSettings.color;
               }
               if (activeFeatures.crop && cropRect) {
@@ -461,6 +462,7 @@ export const ImageEditorTool: React.FC = () => {
     activeFeatures,
     cornerSettings,
     backgroundSettings,
+    removeAlpha,
     cropRect,
     advancedSettings.smoothing,
   ]);
@@ -621,8 +623,8 @@ export const ImageEditorTool: React.FC = () => {
               : batchFormat,
             quality: batchQuality,
             corners: { topLeft: 0, topRight: 0, bottomRight: 0, bottomLeft: 0 },
-            removeTransparency: false,
-            solidBackgroundColor: '#ffffff',
+            removeTransparency: removeAlpha,
+            solidBackgroundColor: backgroundSettings.color,
             fitMode: fitMode,
           });
           exportList.push({ filename, blob: res.blob });
@@ -797,6 +799,15 @@ export const ImageEditorTool: React.FC = () => {
         onChangeBatchFormat={(f) => setBatchFormat(f)}
         batchQuality={batchQuality}
         onChangeBatchQuality={(q) => setBatchQuality(q)}
+        removeAlpha={removeAlpha}
+        onChangeRemoveAlpha={(enabled) => {
+          setRemoveAlpha(enabled);
+          setBackgroundSettings(prev => ({ ...prev, removeTransparency: enabled }));
+        }}
+        bgColor={backgroundSettings.color}
+        onChangeBgColor={(color) => {
+          setBackgroundSettings(prev => ({ ...prev, color }));
+        }}
       />
 
       {/* DETAILED ACTIVE IMAGE FINE-TUNING & PREVIEW SECTION */}
@@ -1008,7 +1019,12 @@ export const ImageEditorTool: React.FC = () => {
                   <div className="p-4 pt-2 border-t border-zinc-100 dark:border-zinc-800/80">
                     <BackgroundSection
                       settings={backgroundSettings}
-                      onUpdate={(upd) => setBackgroundSettings(prev => ({ ...prev, ...upd }))}
+                      onUpdate={(upd) => {
+                        setBackgroundSettings(prev => ({ ...prev, ...upd }));
+                        if (typeof upd.removeTransparency === 'boolean') {
+                          setRemoveAlpha(upd.removeTransparency);
+                        }
+                      }}
                     />
                   </div>
                 )}

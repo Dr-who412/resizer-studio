@@ -13,10 +13,25 @@ import { AppIconGeneratorTool } from './components/tools/iconGenerator/AppIconGe
 import { RequirementsPage } from './components/pages/RequirementsPage';
 import { SupportAndCommunityPage } from './components/pages/SupportAndCommunityPage';
 import { PrivacyAndAboutPage } from './components/pages/PrivacyAndAboutPage';
+import { AdBanner } from './components/layout/AdBanner';
+import { trackSiteVisitor, subscribeToSiteStats } from './services/firebaseService';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('image-editor');
   const [isDarkMode, setIsDarkMode] = useState<boolean>(false);
+  const [totalUsers, setTotalUsers] = useState<number | null>(null);
+
+  // Track unique website visitor & subscribe to live user count
+  useEffect(() => {
+    trackSiteVisitor().catch((err) => {
+      console.warn('Visitor tracking notice:', err);
+    });
+    const unsubscribe = subscribeToSiteStats(
+      (count) => setTotalUsers(count),
+      (err) => console.warn('Site stats notice:', err)
+    );
+    return () => unsubscribe();
+  }, []);
 
   // Initialize theme from system preference or local storage
   useEffect(() => {
@@ -102,6 +117,7 @@ export default function App() {
         setActiveTab={handleNavigate}
         isDarkMode={isDarkMode}
         toggleDarkMode={toggleDarkMode}
+        totalUsers={totalUsers}
       />
 
       {/* Main Content Viewport */}
@@ -135,8 +151,13 @@ export default function App() {
         )}
       </main>
 
+      {/* Slim, Compact Google Ads Banner */}
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-3">
+        <AdBanner placementKey="bottomBanner" />
+      </div>
+
       {/* Footer */}
-      <Footer onNavigate={handleNavigate} />
+      <Footer onNavigate={handleNavigate} totalUsers={totalUsers} />
 
     </div>
   );

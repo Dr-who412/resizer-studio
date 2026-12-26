@@ -15,7 +15,8 @@ import {
   X,
   Command,
   ShieldCheck,
-  Cpu
+  Cpu,
+  Users
 } from 'lucide-react';
 import { auth, googleProvider, signInWithPopup, signOut, onAuthStateChanged, User } from '../../config/firebase';
 
@@ -24,13 +25,15 @@ interface NavbarProps {
   setActiveTab: (tab: string) => void;
   isDarkMode: boolean;
   toggleDarkMode: () => void;
+  totalUsers?: number | null;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
   setActiveTab,
   isDarkMode,
-  toggleDarkMode
+  toggleDarkMode,
+  totalUsers = null
 }) => {
   const [user, setUser] = useState<User | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -128,9 +131,23 @@ export const Navbar: React.FC<NavbarProps> = ({
           })}
         </nav>
 
-        {/* Right Utilities: Engine Pill, Dark mode & Google Auth */}
+        {/* Right Utilities: User Count, Engine Pill, Dark mode & Google Auth */}
         <div className="flex items-center gap-2">
           
+          <div
+            id="website-user-count-badge"
+            title="Total Website Users"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 text-[11px] font-mono border border-zinc-200/60 dark:border-zinc-800/60 tabular-nums"
+          >
+            <Users className="w-3 h-3 text-emerald-500 shrink-0" />
+            <span>
+              {totalUsers !== null ? totalUsers.toLocaleString() : '—'}
+            </span>
+            <span className="hidden sm:inline text-zinc-500 dark:text-zinc-400">
+              {totalUsers === 1 ? 'user' : 'users'}
+            </span>
+          </div>
+
           <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-100 dark:bg-zinc-900 text-zinc-600 dark:text-zinc-400 text-[11px] font-mono border border-zinc-200/60 dark:border-zinc-800/60">
             <Cpu className="w-3 h-3 text-emerald-500" />
             <span>Browser Engine</span>
